@@ -1,105 +1,132 @@
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  font-family: "Segoe UI", sans-serif;
-}
-
 body {
-  background: #0f172a;
-  color: #e5e7eb;
-  height: 100vh;
-}
-
-.app {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.header {
-  padding: 15px 30px;
-  background: #020617;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid #1e293b;
-}
-
-.status {
-  font-size: 0.9rem;
-  color: #22c55e;
-}
-
-.main {
-  display: flex;
-  flex: 1;
-}
-
-.chat-section {
-  flex: 3;
-  display: flex;
-  flex-direction: column;
-  padding: 20px;
-}
-
-.chat-box {
-  flex: 1;
-  background: #020617;
-  border-radius: 8px;
-  padding: 15px;
-  overflow-y: auto;
-}
-
-.message {
-  margin-bottom: 10px;
-  max-width: 70%;
-  padding: 10px;
-  border-radius: 6px;
-}
-
-.message.bot {
-  background: #1e293b;
-}
-
-.message.user {
-  background: #2563eb;
-  align-self: flex-end;
-}
-
-#userInput {
-  margin-top: 15px;
-  padding: 12px;
-  border-radius: 6px;
-  border: none;
-  outline: none;
+  margin: 0;
+  font-family: Arial;
   background: #020617;
   color: white;
 }
 
-.side-panel {
+/* HEADER */
+.header {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px;
+}
+
+/* MAIN GRID */
+/* FIX 1: changed 60% 40% to 1fr — avoids overflow caused by gap+padding */
+.dashboard {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  height: 90vh;
+  gap: 15px;
+  padding: 15px;
+  box-sizing: border-box;
+}
+
+/* CHAT */
+.chat {
+  display: flex;
+  flex-direction: column;
+  background: #0f172a;
+  border-radius: 10px;
+  padding: 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.chat-box {
   flex: 1;
-  padding: 20px;
-  background: #020617;
-  border-left: 1px solid #1e293b;
+  overflow-y: auto;
+  /* FIX 2: must be flex container for .user align-self to work */
+  display: flex;
+  flex-direction: column;
 }
 
-.high {
-  color: #ef4444;
-  font-weight: bold;
+.msg {
+  padding: 8px;
+  margin: 5px;
+  border-radius: 8px;
 }
 
-.medium {
-  color: #f59e0b;
-  font-weight: bold;
+.bot { background: #1e293b; }
+
+/* FIX 2: align-self now works because chat-box is flex */
+.user {
+  background: #2563eb;
+  align-self: flex-end;
 }
 
-.low {
-  color: #22c55e;
-  font-weight: bold;
+/* FIX 3: scope input to chat only — don't style all inputs globally */
+.chat input {
+  padding: 10px;
+  border-radius: 8px;
+  border: none;
+  margin-top: 10px;
+  background: #1e293b;
+  color: white;
+  width: 100%;
+  box-sizing: border-box;
 }
 
-.message {
-  white-space: pre-wrap;
-  line-height: 1.5;
+/* FIX 4: dark scrollbar so it doesn't look broken */
+.chat-box::-webkit-scrollbar,
+#logsBox::-webkit-scrollbar {
+  width: 6px;
+}
+.chat-box::-webkit-scrollbar-thumb,
+#logsBox::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 3px;
+}
+
+/* RIGHT */
+.right {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+/* ROWS */
+.top, .bottom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* CARDS */
+.card {
+  background: #0f172a;
+  padding: 10px;
+  border-radius: 10px;
+  /* FIX 5: border so cards are visually distinct */
+  border: 1px solid #1e293b;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* FIX 6: prevent chart canvas from overflowing cards */
+.card canvas {
+  max-width: 100%;
+  max-height: 180px;
+}
+
+/* ALERT */
+/* FIX 7: added transition so it doesn't just hard-snap */
+.alert {
+  background: red;
+  padding: 10px;
+  text-align: center;
+  border-radius: 8px;
+  transition: opacity 0.3s ease;
+}
+
+.hidden {
+  display: none;
+}
+
+/* LOGS */
+#logsBox {
+  max-height: 150px;
+  overflow-y: auto;
 }

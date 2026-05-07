@@ -1,104 +1,137 @@
 const input = document.getElementById("userInput");
 const chatBox = document.getElementById("chatBox");
-const emotionSpan = document.getElementById("emotion");
-const riskSpan = document.getElementById("risk");
+const emotion = document.getElementById("emotion");
+const intent = document.getElementById("intent");
+const score = document.getElementById("score");
+const count = document.getElementById("count");
+const logsBox = document.getElementById("logsBox");
+const alertBox = document.getElementById("alertBox");
+
+let chart, pie;
 
 input.addEventListener("keypress", async (e) => {
-  if (e.key === "Enter" && input.value.trim() !== "") {
-    const userText = input.value;
+  if (e.key === "Enter") {
 
-    addMessage(userText, "user");
+    // BUG FIX 1: was "userText" (undefined), must be "text"
+    let text = input.value.trim();
+    if (!text) return;
     input.value = "";
 
-    const loadingMsg = document.createElement("div");
-loadingMsg.className = "message bot";
-loadingMsg.innerText = "Analyzing";
-chatBox.appendChild(loadingMsg);
-
-let dots = 0;
-const loadingInterval = setInterval(() => {
-  dots = (dots + 1) % 4;
-  loadingMsg.innerText = "Analyzing" + ".".repeat(dots);
-}, 400);
-
+    addMsg(text, "user");
+    let loading = addMsg("Analyzing...", "bot");
 
     try {
-      const response = await fetch("http://127.0.0.1:8000/chat", {
+      let res = await fetch("http://127.0.0.1:8000/chat", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded"
-        },
-        body: `message=${encodeURIComponent(userText)}`
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        // BUG FIX 1: was encodeURIComponent(userText) — userText is undefined
+        body: `message=${encodeURIComponent(text)}`
       });
 
-      const data = await response.json();
+      // BUG FIX 2: console.log(data) was BEFORE data was defined — moved after
+      let data = await res.json();
+      console.log(data);
 
-      // Remove "Analyzing..."
-      clearInterval(loadingInterval);
-loadingMsg.remove();
+      loading.remove();
 
+      addMsg(data.reply || "No reply.", "bot");
 
-      addMessage(data.reply, "bot");
+      // BUG FIX 3: wrong variable names (emotionSpan, riskSpan, scoreSpan, countSpan)
+      // correct names come from getElementById above: emotion, intent, score, count
+      emotion.innerText = data.emotion || "-";
+      intent.innerText = data.intent || "-";
+      score.innerText = (data.risk_score ?? 0) + "%";
+      count.innerText = data.total_messages ?? 0;
 
-      // Update side panel
-      emotionSpan.innerText = data.emotion;
-      riskSpan.innerText = calculateRisk(data.emotion);
+      // BUG FIX 4: data.alert never sent by backend — use risk_score threshold instead
+      if (alertBox) {
+        alertBox.classList.toggle("hidden", data.risk_score < 70);
+      }
 
     } catch (err) {
-      chatBox.lastChild.remove();
-      addMessage("System error. Backend not reachable.", "bot");
+      loading.remove();
+      addMsg("Error: Could not reach backend. Is it running?", "bot");
+      console.error(err);
     }
+
+    loadLogs();
   }
 });
 
-function addMessage(text, sender) {
-  const div = document.createElement("div");
-  div.className = `message ${sender}`;
+function addMsg(text, type) {
+  let div = document.createElement("div");
+  div.className = "msg " + type;
+  div.innerText = text;
   chatBox.appendChild(div);
   chatBox.scrollTop = chatBox.scrollHeight;
+  return div;
+}
 
-  if (sender === "bot") {
-    typeEffect(div, text);
-  } else {
-    div.innerText = text;
+async function loadLogs() {
+  try {
+    let res = await fetch("http://127.0.0.1:8000/logs");
+    let data = await res.json();
+
+    logsBox.innerHTML = "";
+
+    let labels = [], values = [];
+    let countData = { BENIGN: 0, PROBING: 0, MALICIOUS: 0 };
+
+    data.reverse().forEach((log, i) => {
+      let div = document.createElement("div");
+      div.className = "msg bot";
+      div.innerText = (log.intent || "?") + " | " + (log.message || "");
+      logsBox.appendChild(div);
+
+      labels.push(i);
+      values.push(log.risk_score ?? 0);
+      if (log.intent in countData) countData[log.intent]++;
+    });
+
+    drawChart(labels, values);
+    drawPie(countData);
+  } catch (err) {
+    console.error("Failed to load logs:", err);
   }
 }
 
-function typeEffect(element, text) {
-  let i = 0;
-  element.innerHTML = "";
+function drawChart(labels, data) {
+  if (chart) chart.destroy();
 
-  const interval = setInterval(() => {
-    if (text.charAt(i) === " ") {
-      element.innerHTML += "&nbsp;";
-    } else {
-      element.innerHTML += text.charAt(i);
+  chart = new Chart(document.getElementById("riskChart"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{
+        label: "Risk Score %",
+        data,
+        borderColor: "#3b82f6",
+        backgroundColor: "rgba(59,130,246,0.1)",
+        fill: true,
+        tension: 0.3
+      }]
+    },
+    options: {
+      scales: {
+        y: { min: 0, max: 100 }
+      }
     }
+  });
+}
 
-    i++;
-    chatBox.scrollTop = chatBox.scrollHeight;
+function drawPie(data) {
+  if (pie) pie.destroy();
 
-    if (i >= text.length) {
-      clearInterval(interval);
+  pie = new Chart(document.getElementById("intentChart"), {
+    type: "pie",
+    data: {
+      labels: ["Benign", "Probing", "Malicious"],
+      datasets: [{
+        data: [data.BENIGN, data.PROBING, data.MALICIOUS],
+        backgroundColor: ["#3b82f6", "#f97316", "#ef4444"]
+      }]
     }
-  }, 25);
+  });
 }
 
-
-
-function calculateRisk(emotion) {
-  riskSpan.className = "";
-
-  if (emotion === "NEGATIVE") {
-    riskSpan.classList.add("high");
-    return "HIGH";
-  }
-  if (emotion === "POSITIVE") {
-    riskSpan.classList.add("medium");
-    return "MEDIUM";
-  }
-
-  riskSpan.classList.add("low");
-  return "LOW";
-}
-
+window.onload = loadLogs;
